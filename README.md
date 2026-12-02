@@ -1,6 +1,6 @@
 # OpenOSC-RetroGo
 
-我的侄子很喜欢玩我的示波器，所以我做了这个构建，给他准备了几款复古游戏试试。这只是一个好玩的小副业项目。
+##所有构建产物都在release/文件夹。包含刷机教程。
 
 该构建将 OpenOSC 和 Retro-Go 整合到 ZT703S 与 ZT706S 上。它通过原厂 OpenOSC Recovery 安装，并从示波器的 FAT 卷加载模拟器核心。
 
