@@ -1,4 +1,5 @@
 #include "retrogo/video.hpp"
+#include "retrogo/font_cn.hpp"
 #include "openosc/font.hpp"
 #include <algorithm>
 #include <cstring>
@@ -19,22 +20,36 @@ void Canvas::rect(unsigned x, unsigned y, unsigned width, unsigned height, uint1
 void Canvas::text(unsigned x, unsigned y, const char *message, uint16_t color, unsigned scale) {
     using namespace openosc::font;
     static constexpr uint8_t Percent[] = {0x23, 0x13, 0x08, 0x64, 0x62};
-    for (; *message && x < Width; ++message, x += 6 * scale) {
-        auto ch = static_cast<unsigned char>(*message);
-        if ((ch & 0xc0) == 0x80) {
-            x -= 6 * scale;
+    const auto *bytes = reinterpret_cast<const uint8_t *>(message);
+    for (; *bytes && x < Width;) {
+        uint32_t cp = 0;
+        bytes += cjkfont::decodeUtf8(bytes, cp);
+
+        if (cp >= 0x80) {
+            // CJK glyphs are a fixed 12x12, i.e. two ASCII cells. Keeping the
+            // size independent of `scale` avoids overflowing the 40 px header
+            // (title y=11 with a subtitle at y=30) when a title is Chinese.
+            const cjkfont::Glyph *glyph = cjkfont::find(cp);
+            if (glyph)
+                for (unsigned col = 0; col < cjkfont::Cell; ++col)
+                    for (unsigned row = 0; row < cjkfont::Cell; ++row)
+                        if (glyph->rows[row] & (1u << (cjkfont::Cell - 1 - col)))
+                            rect(x + col, y + row, 1, 1, color);
+            x += cjkfont::Cell;
             continue;
         }
+
+        auto ch = static_cast<unsigned char>(cp);
         if (ch >= 'a' && ch <= 'z') ch -= 'a' - 'A';
-        if (ch >= 128) ch = '?';
         unsigned index = 0;
         while (Alphabet[index] && Alphabet[index] != ch) ++index;
         const uint8_t *glyph = ch == '%' ? Percent : Alphabet[index] ? Glyphs[index] : nullptr;
-        if (!glyph) continue;
-        for (unsigned col = 0; col < 5; ++col)
-            for (unsigned row = 0; row < 7; ++row)
-                if (glyph[col] & (1u << row))
-                    rect(x + col * scale, y + row * scale, scale, scale, color);
+        if (glyph)
+            for (unsigned col = 0; col < 5; ++col)
+                for (unsigned row = 0; row < 7; ++row)
+                    if (glyph[col] & (1u << row))
+                        rect(x + col * scale, y + row * scale, scale, scale, color);
+        x += 6 * scale;
     }
 }
 

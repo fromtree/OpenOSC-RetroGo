@@ -1,4 +1,5 @@
 #include "retrogo/view.hpp"
+#include "retrogo/font_cn.hpp"
 #include <cstring>
 
 namespace retrogo {
@@ -6,16 +7,26 @@ namespace {
 constexpr uint16_t Background = 0x0883, Panel = 0x10e6, Highlight = 0x1b8d;
 constexpr uint16_t Text = 0xe77d, Muted = 0x9d96, Accent = 0x5f3a, Alert = 0xfe90;
 
+// `capacity` is measured in ASCII cells (6 px each); a CJK glyph occupies two
+// cells. Clip by display width so Chinese text cannot overrun the 320 px frame.
 void label(Canvas &canvas, unsigned x, unsigned y, const char *value, unsigned capacity,
            uint16_t color) {
-    char clipped[53];
-    unsigned bytes = 0, glyphs = 0;
-    for (; value[bytes] && bytes < sizeof(clipped) - 4; ++bytes) {
-        const auto ch = static_cast<uint8_t>(value[bytes]);
-        if ((ch & 0xc0) != 0x80 && glyphs++ >= capacity - 3) break;
-        clipped[bytes] = ch;
+    using namespace cjkfont;
+    const unsigned budget = capacity * 6;
+    char clipped[200];
+    unsigned bytes = 0, width = 0;
+    const auto *p = reinterpret_cast<const uint8_t *>(value);
+    while (*p) {
+        uint32_t cp = 0;
+        const unsigned n = decodeUtf8(p, cp);
+        const unsigned w = charWidth(cp);
+        if (width + w > budget - 18) break; // reserve three cells for "..."
+        if (bytes + n > sizeof(clipped) - 4) break;
+        for (unsigned i = 0; i < n; ++i) clipped[bytes++] = static_cast<char>(p[i]);
+        width += w;
+        p += n;
     }
-    if (value[bytes]) {
+    if (*p) {
         clipped[bytes++] = '.';
         clipped[bytes++] = '.';
         clipped[bytes++] = '.';
@@ -30,7 +41,7 @@ void View::start(const char *title, const char *subtitle) {
     canvas_.rect(0, 0, Canvas::Width, 40, Panel);
     canvas_.rect(10, 11, 3, 14, Accent);
     canvas_.text(20, 11, title, Text, 2);
-    canvas_.text(Canvas::Width - 12 - 6 * std::strlen(battery_), 15, battery_, Accent);
+    canvas_.text(Canvas::Width - 12 - cjkfont::textWidth(battery_), 15, battery_, Accent);
     label(canvas_, 20, 30, subtitle, 50, Muted);
 }
 

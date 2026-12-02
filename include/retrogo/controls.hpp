@@ -4,11 +4,13 @@
 
 namespace retrogo {
 using Bindings = std::array<uint8_t, RG_ACTION_COUNT>;
+// Action names are the emulated gamepad buttons (translated). Key names are
+// the physical scopemeter keys and stay in English to match their silkscreen.
 inline constexpr const char *ActionNames[] = {
-    "Up", "Down", "Left", "Right", "A", "B", "Start", "Select", "X", "Y", "L", "R"
+    "上", "下", "左", "右", "A", "B", "开始", "选择", "X", "Y", "L", "R"
 };
 inline constexpr const char *KeyNames[] = {
-    "F1", "F2", "F3", "F4", "MENU", "Up", "Down", "Left", "Right", "MODE", "HOLD", "AUTO"
+    "F1", "F2", "F3", "F4", "MENU", "上", "下", "左", "右", "MODE", "HOLD", "AUTO"
 };
 static_assert(std::size(KeyNames) == RG_KEY_COUNT);
 

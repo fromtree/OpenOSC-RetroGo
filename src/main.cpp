@@ -36,29 +36,29 @@ alignas(32) uint8_t cartridgeWorkspace[RG_CARTRIDGE_WORKSPACE_CAPACITY] __attrib
 
 const char *describe(ModuleStatus status) {
     switch (status) {
-    case ModuleStatus::Missing: return "Core missing. Copy a .rgc file to CORES.";
-    case ModuleStatus::Incompatible: return "Incompatible core format or ABI.";
-    case ModuleStatus::Damaged: return "Core checksum or header is invalid.";
-    case ModuleStatus::Io: return "Storage error while reading core.";
+    case ModuleStatus::Missing: return "缺少核心。请将 .rgc 文件复制到 CORES 目录。";
+    case ModuleStatus::Incompatible: return "核心格式或 ABI 不兼容。";
+    case ModuleStatus::Damaged: return "核心校验和或文件头无效。";
+    case ModuleStatus::Io: return "读取核心时存储错误。";
     default: return "";
     }
 }
 const char *describe(RgResult status) {
     switch (status) {
-    case RG_BAD_ROM: return "Invalid or corrupted ROM.";
-    case RG_UNSUPPORTED_ROM: return "ROM size or cartridge type unsupported.";
-    case RG_ROM_IO: return "Storage error while reading ROM.";
-    case RG_MISSING_BIOS: return "BIOS missing or invalid. Check games/bios.";
-    case RG_BAD_SAVE: return "Save file is incompatible with this core.";
+    case RG_BAD_ROM: return "ROM 无效或已损坏。";
+    case RG_UNSUPPORTED_ROM: return "不支持 ROM 大小或卡带类型。";
+    case RG_ROM_IO: return "读取 ROM 时存储错误。";
+    case RG_MISSING_BIOS: return "BIOS 缺失或无效，请检查 games/bios。";
+    case RG_BAD_SAVE: return "存档文件与此核心不兼容。";
     default: return "";
     }
 }
 const char *describe(SaveStatus status) {
     switch (status) {
-    case SaveStatus::Empty: return "No save found.";
-    case SaveStatus::Damaged: return "Save file is damaged.";
-    case SaveStatus::NoSpace: return "Not enough free space for a new save.";
-    case SaveStatus::Io: return "Storage write or read failed.";
+    case SaveStatus::Empty: return "未找到存档。";
+    case SaveStatus::Damaged: return "存档文件已损坏。";
+    case SaveStatus::NoSpace: return "可用空间不足，无法创建新存档。";
+    case SaveStatus::Io: return "存储读写失败。";
     default: return "";
     }
 }
@@ -118,8 +118,8 @@ private:
     enum PauseAction { Resume, Mapping, Settings, SaveCart, SaveState, LoadState, Close, Restart, PauseCount };
     enum Setting { Brightness, CpuClock, SettingCount };
     static constexpr const char *PauseLabels[PauseCount] = {
-        "Resume", "Controls / Button mapping", "Settings", "Save cartridge", "Save state", "Load state",
-        "Close game", "Back to OpenOSC"
+        "继续游戏", "控制 / 按键映射", "设置", "保存卡带", "保存状态", "读取状态",
+        "关闭游戏", "返回 OpenOSC"
     };
     static_assert(PauseCount <= View::Rows);
 
@@ -185,7 +185,7 @@ void App::countRoms() {
     Directory list(RomsPath);
     while (list.next())
         if (romEntry(list.name())) ++romCount_;
-    if (list.result() != FR_OK) notice_ = "Cannot read the ROM directory.";
+    if (list.result() != FR_OK) notice_ = "无法读取 ROM 目录。";
     if (choice_ >= romCount_) choice_ = romCount_ ? romCount_ - 1 : 0;
     firstVisible_ = choice_ < View::Rows ? 0 : choice_ - View::Rows + 1;
 }
@@ -200,17 +200,17 @@ bool App::selectedRom() {
         std::strncpy(romName_, list.name(), sizeof(romName_) - 1);
         return true;
     }
-    notice_ = "ROM unavailable. Check the disk.";
+    notice_ = "ROM 不可用，请检查磁盘。";
     return false;
 }
 
 void App::libraryView(View &view) {
     char sub[48];
-    if (romCount_) std::snprintf(sub, sizeof(sub), "%u / %u   ROM LIBRARY", choice_ + 1, romCount_);
-    else std::strcpy(sub, "ROM LIBRARY");
+    if (romCount_) std::snprintf(sub, sizeof(sub), "%u / %u   ROM 游戏库", choice_ + 1, romCount_);
+    else std::strcpy(sub, "ROM 游戏库");
     view.start("Retro-Go", sub);
-    if (!ready_) view.message("Storage unavailable", "Check the FAT disk in OpenOSC Recovery.");
-    else if (!romCount_) view.message("No games found", "Copy ROMs to /openosc/games/roms.");
+    if (!ready_) view.message("存储不可用", "请在 OpenOSC Recovery 中检查 FAT 磁盘。");
+    else if (!romCount_) view.message("未找到游戏", "请将 ROM 复制到 /openosc/games/roms。");
     else {
         Directory list(RomsPath);
         unsigned index = 0;
@@ -221,97 +221,97 @@ void App::libraryView(View &view) {
             view.row(i - firstVisible_, list.name(), "", i == choice_);
         }
     }
-    view.footer("MENU Play  F2 Settings  F3 Controls  F4 OpenOSC", notice_);
+    view.footer("MENU 进入 F2 设置 F3 控制 F4 OpenOSC", notice_);
 }
 
 void App::settingsView(View &view) {
-    view.start("Settings", "");
+    view.start("设置", "");
     char level[8];
     std::snprintf(level, sizeof(level), "%u%%", unsigned(brightness_));
-    view.row(Brightness, "Brightness", level, settingChoice_ == Brightness);
+    view.row(Brightness, "亮度", level, settingChoice_ == Brightness);
     const auto active = ClockControl::activeMode();
     char frequency[12] = "-- MHz";
     if (active < RunModeCount)
         std::snprintf(frequency, sizeof(frequency), "%u MHz", unsigned(RunModes[active].coreHz / 1000000u));
-    view.row(CpuClock, "CPU clock", frequency, settingChoice_ == CpuClock);
-    view.footer("MENU Select   F2 Back", notice_);
+    view.row(CpuClock, "CPU 频率", frequency, settingChoice_ == CpuClock);
+    view.footer("MENU 选择 F2 返回", notice_);
 }
 
 void App::brightnessView(View &view) {
-    view.start("Brightness", "");
+    view.start("亮度", "");
     char level[8];
     std::snprintf(level, sizeof(level), "%u%%", unsigned(brightnessPreview_));
-    view.row(0, "Level", level, true);
-    view.footer("LEFT/RIGHT Adjust   MENU Save   F2 Cancel", notice_);
+    view.row(0, "等级", level, true);
+    view.footer("左右调节 MENU 保存 F2 取消", notice_);
 }
 
 void App::clockView(View &view) {
-    view.start("CPU clock", "UNTIL RESTART");
+    view.start("CPU 频率", "重启后生效");
     const auto active = ClockControl::activeMode();
     for (unsigned i = 0; i < CpuSpeedCount; ++i) {
         char frequency[32];
         const unsigned speed = CpuSpeeds[i];
-        std::snprintf(frequency, sizeof frequency, "%u MHz%s", speed, speed > 280 ? " (overclock)" : "");
+        std::snprintf(frequency, sizeof frequency, "%u MHz%s", speed, speed > 280 ? " (超频)" : "");
         const bool running = clockMode(speed) == active;
-        view.row(i, frequency, running ? "Active" : "", i == clockChoice_);
+        view.row(i, frequency, running ? "当前" : "", i == clockChoice_);
     }
-    view.footer("UP/DOWN Choose   MENU Apply   F2 Back", notice_);
+    view.footer("上下选择 MENU 应用 F2 返回", notice_);
 }
 
 void App::controlsView(View &view) {
-    view.start("Button mapping", chosen_.id);
+    view.start("按键映射", chosen_.id);
     for (unsigned i = mapFirst_; i < actionCount_ && i < mapFirst_ + View::Rows; ++i) {
         const auto action = actions_[i];
         const unsigned key = bindings_[action];
-        view.row(i - mapFirst_, ActionNames[action], assignable(key) ? KeyNames[key] : "Unbound",
+        view.row(i - mapFirst_, ActionNames[action], assignable(key) ? KeyNames[key] : "未绑定",
                  action_ == i);
     }
-    view.footer("MENU Change  F2 Back  F3 Clear  F4 Defaults", notice_);
+    view.footer("MENU 更改 F2 返回 F3 清除 F4 默认", notice_);
 }
 
 void App::render() {
-    char charge[24] = "BAT --%  --.-- V";
+    char charge[32] = "电量 --%  --.-- V";
     const auto &battery = battery_.state();
     if (battery.measured) {
         const unsigned centivolts = (battery.millivolts + 5u) / 10u;
-        std::snprintf(charge, sizeof(charge), "BAT %u%%  %u.%02u V", unsigned(battery.percent),
+        std::snprintf(charge, sizeof(charge), "电量 %u%%  %u.%02u V", unsigned(battery.percent),
                       centivolts / 100, centivolts % 100);
     }
     View view{Canvas(video_.back()), charge};
     switch (page_) {
     case Page::Library: libraryView(view); break;
     case Page::Cores:
-        view.start("Choose emulator", romName_);
+        view.start("选择模拟器", romName_);
         view.row(0, chosen_.id, "", true);
-        view.footer("UP/DOWN Core  MENU Play  F2 Back  F3 Controls", notice_);
+        view.footer("上下核心 MENU 进入 F2 返回 F3 控制", notice_);
         break;
     case Page::Pause:
-        view.start("Paused", romName_);
+        view.start("已暂停", romName_);
         for (unsigned i = 0; i < PauseCount; ++i) view.row(i, PauseLabels[i], "", i == pauseChoice_);
         if (pendingExit_ == Exit::PowerOff)
-            view.footer("MENU Power off without save   F2 Cancel", notice_);
+            view.footer("MENU 不保存关机 F2 取消", notice_);
         else if (pendingExit_ != Exit::None)
-            view.footer("MENU Exit without save   F2 Cancel", notice_);
+            view.footer("MENU 不保存退出 F2 取消", notice_);
         else
-            view.footer("MENU Select    F2 Resume", notice_);
+            view.footer("MENU 选择 F2 继续", notice_);
         break;
     case Page::Controls: controlsView(view); break;
     case Page::Settings: settingsView(view); break;
     case Page::Brightness: brightnessView(view); break;
     case Page::CpuClock: clockView(view); break;
     case Page::Capture:
-        view.start("Change binding", ActionNames[actions_[action_]]);
-        view.message("Press the new physical key");
-        view.footer("MENU Keep current binding");
+        view.start("更改绑定", ActionNames[actions_[action_]]);
+        view.message("请按下新的物理按键");
+        view.footer("MENU 保留当前绑定");
         break;
     case Page::Confirm: {
-        view.start("Confirm binding", ActionNames[actions_[action_]]);
+        view.start("确认绑定", ActionNames[actions_[action_]]);
         const auto previous = std::find(bindings_.begin(), bindings_.end(), proposed_);
         const unsigned other = previous - bindings_.begin();
         const char *hint = other < bindings_.size() && other != actions_[action_]
-                         ? "Swaps the two assignments." : "";
+                         ? "将交换两个按键的绑定。" : "";
         view.message(KeyNames[proposed_], hint);
-        view.footer("MENU Confirm    F2 Cancel");
+        view.footer("MENU 确认 F2 取消");
         break;
     }
     case Page::Playing: return;
@@ -335,14 +335,14 @@ void App::loadBindings() {
     if (result == SaveStatus::Ok && bytes == persisted.size() && validBindings(persisted, chosen_.action_mask))
         bindings_ = persisted;
     else if (result != SaveStatus::Empty)
-        notice_ = "Cannot load mapping. Defaults selected.";
+        notice_ = "无法加载映射，已使用默认设置。";
 }
 
 void App::persistBindings(const Bindings &bindings) {
     const auto result = SavePair(ControlsPath, chosen_.id, 0, "bind").write(bindings.data(), bindings.size());
     if (result == SaveStatus::Ok) {
         bindings_ = bindings;
-        notice_ = "Mapping saved.";
+        notice_ = "映射已保存。";
     } else {
         notice_ = describe(result);
     }
@@ -357,19 +357,19 @@ void App::openControls(Page parent) {
 }
 
 const char *App::save(RgSaveKind kind, bool quiet) {
-    if (!core_.snapshots()) return quiet ? nullptr : "Core does not support saving.";
+    if (!core_.snapshots()) return quiet ? nullptr : "核心不支持保存。";
     const uint32_t bytes = core_.save(kind, snapshot, sizeof(snapshot));
     if (!bytes)
-        return quiet ? nullptr : kind == RG_SRAM ? "This cartridge has no battery save." :
-                                                    "Core does not support save states.";
-    if (bytes > sizeof(snapshot)) return "Save exceeds runtime memory limit.";
+        return quiet ? nullptr : kind == RG_SRAM ? "此卡带没有电池存档。" :
+                                                    "核心不支持存档。";
+    if (bytes > sizeof(snapshot)) return "存档超过运行时内存上限。";
     const auto result = SavePair(SavesPath, core_.info().id, rom_.identity(),
                                  kind == RG_STATE ? "state" : "sram").write(snapshot, bytes);
     return result == SaveStatus::Ok ? nullptr : describe(result);
 }
 
 const char *App::restore(RgSaveKind kind, bool quiet) {
-    if (!core_.snapshots()) return quiet ? nullptr : "Core does not support loading.";
+    if (!core_.snapshots()) return quiet ? nullptr : "核心不支持读取。";
     uint32_t bytes = 0;
     const auto result = SavePair(SavesPath, core_.info().id, rom_.identity(),
                                  kind == RG_STATE ? "state" : "sram").load(snapshot, sizeof(snapshot), bytes);
@@ -388,7 +388,7 @@ void App::launch() {
     }
     chosen_ = core_.info();
     if (!rom_.open(romPath_)) {
-        notice_ = "Storage error while opening ROM.";
+        notice_ = "打开 ROM 时存储错误。";
         core_.unload();
         return;
     }
@@ -442,19 +442,19 @@ void App::finish(Exit exit, bool preserve) {
 
 void App::leave(Exit exit) {
     if (!fs_.unmount()) {
-        notice_ = "Storage sync failed. Retry before leaving.";
+        notice_ = "存储同步失败，退出前请重试。";
         return;
     }
     ready_ = false;
     if (!nor_.restoreLegacyAddressing()) {
-        notice_ = "Cannot reset SPI flash address mode.";
+        notice_ = "无法重置 SPI Flash 地址模式。";
         return;
     }
     if (exit == Exit::PowerOff) PowerControl::powerOff();
     // A library exit uses F4. Hand the boot selector a released key.
     View view{Canvas(video_.back())};
-    view.start("Back to OpenOSC", "");
-    view.message("Release F4 to restart.");
+    view.start("返回 OpenOSC", "");
+    view.message("松开 F4 重启。");
     video_.present();
     unsigned released = 0;
     while (released < 20) {
@@ -532,9 +532,9 @@ void App::pause(uint32_t keys) {
     case Resume: resume(); break;
     case Mapping: openControls(Page::Pause); break;
     case Settings: openSettings(Page::Pause); break;
-    case SaveCart: notice_ = save(RG_SRAM, false); if (!notice_) notice_ = "Cartridge saved."; break;
-    case SaveState: notice_ = save(RG_STATE, false); if (!notice_) notice_ = "State saved."; break;
-    case LoadState: notice_ = restore(RG_STATE, false); if (!notice_) notice_ = "State loaded."; break;
+    case SaveCart: notice_ = save(RG_SRAM, false); if (!notice_) notice_ = "卡带已保存。"; break;
+    case SaveState: notice_ = save(RG_STATE, false); if (!notice_) notice_ = "状态已保存。"; break;
+    case LoadState: notice_ = restore(RG_STATE, false); if (!notice_) notice_ = "状态已读取。"; break;
     case Close: finish(Exit::Close); break;
     case Restart: finish(Exit::Restart); break;
     }
@@ -596,7 +596,7 @@ void App::brightnessKeys(uint32_t keys) {
             return;
         }
         brightness_ = brightnessPreview_;
-        notice_ = "Brightness saved.";
+        notice_ = "亮度已保存。";
     }
     page_ = Page::Settings;
 }
@@ -621,9 +621,9 @@ void App::clockKeys(uint32_t keys) {
         PowerControl::retime();
         return clock_.initialize();
     };
-    if (apply(wanted)) notice_ = "CPU clock applied.";
-    else if (apply(previous)) notice_ = "Clock change failed. Previous speed restored.";
-    else if (apply(clockMode(200))) notice_ = "Clock change failed. 200 MHz restored.";
+    if (apply(wanted)) notice_ = "CPU 频率已应用。";
+    else if (apply(previous)) notice_ = "频率更改失败，已恢复原频率。";
+    else if (apply(clockMode(200))) notice_ = "频率更改失败，已恢复 200 MHz。";
     else SystemReset::now();
 }
 
@@ -749,7 +749,7 @@ void App::run() {
     ready_ = nor_.initialize() && disk_.initialize() && fs_.mount(false) && prepareMedia();
     loadBrightness();
     countRoms();
-    if (ready_ && fs_.refreshFree() && fs_.freeBytes() < 16384) notice_ = "Disk is low on free space.";
+    if (ready_ && fs_.refreshFree() && fs_.freeBytes() < 16384) notice_ = "磁盘可用空间不足。";
     render();
     profile::libraryReady();
     while (true) {
